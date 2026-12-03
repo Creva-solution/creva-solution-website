@@ -345,6 +345,10 @@ for (const p of ['index.html', 'clients.html']) {
     if (clientRows) h = between(h, 'CLIENT_LOGOS', logosHtml(clientRows));
     if (clientRows && p === 'clients.html') h = between(h, 'PORTFOLIO', portfolioHtml(clientRows));
     if (testimonialRows && p === 'index.html') h = between(h, 'TESTIMONIALS', testimonialsHtml(testimonialRows));
+    // homepage "Happy Clients" number = number of clients in Admin Panel -> Clients
+    if (clientRows && clientRows.length && p === 'index.html') {
+        h = h.replace(/(<span class="cs-stat-num" data-stat="clients" data-count=")\d+(" data-suffix="\+">)\d+\+/, `$1${clientRows.length}$2${clientRows.length}+`);
+    }
     if (h !== before) writeFileSync(file(p), h);
 }
 if (clientRows || testimonialRows) {

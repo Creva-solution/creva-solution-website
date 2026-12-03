@@ -75,6 +75,57 @@
             background: #ffedd5;
             color: #ea580c;
         }
+
+        .btn-edit {
+            position: absolute;
+            top: 10px;
+            right: 46px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: none;
+            border-radius: 14px;
+            height: 28px;
+            padding: 0 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-edit:hover { background: #dbeafe; }
+
+        .client-card.is-editing { outline: 2px solid #3C77C3; }
+
+        .client-card-header { padding-right: 90px; }
+
+        .client-logo-fallback {
+            width: 50px;
+            height: 50px;
+            border-radius: 4px;
+            background: #eff6ff;
+            color: #3C77C3;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .btn-cancel {
+            width: auto;
+            margin-left: 0.5rem;
+            background: #f3f4f6;
+            color: #374151;
+            border: none;
+            border-radius: 6px;
+            padding: 0.6rem 1.2rem;
+            cursor: pointer;
+        }
+
+        .clients-count {
+            margin-top: 2rem;
+            color: #4b5563;
+            font-size: 0.95rem;
+        }
     </style>
 </head>
 
@@ -90,9 +141,9 @@
         <div class="dashboard-card">
             <h1>Manage Partners & Clients</h1>
 
-            <!-- Add Client Form -->
-            <div style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #eee;">
-                <h3>Add New Partner</h3>
+            <!-- Add / Edit Client Form -->
+            <div id="client-form-section" style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #eee;">
+                <h3 id="client-form-title">Add New Partner</h3>
                 <form id="add-client-form" style="margin-top: 1rem;">
                     <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1rem;">
                         <div class="form-group">
@@ -123,18 +174,18 @@
                     <div class="form-group">
                         <label>Logo Image</label>
                         <input type="file" id="client-file" class="form-control" accept="image/*" required>
-                        <small style="color: #666;">Image will be automatically converted to WebP format.</small>
+                        <small id="client-file-hint" style="color: #666;">Image will be automatically converted to WebP format.</small>
                     </div>
 
-                    <button type="submit" class="btn-primary" style="width: auto;">Add Partner</button>
+                    <button type="submit" id="client-submit" class="btn-primary" style="width: auto;">Add Partner</button>
+                    <button type="button" id="client-cancel" class="btn-cancel" hidden>Cancel</button>
                 </form>
                 <div id="upload-status" style="margin-top: 0.5rem; font-size: 0.9rem;"></div>
             </div>
 
             <!-- List Clients -->
-            <tbody id="clients-table-body" class="bg-white divide-y divide-gray-200">
-                <!-- Dynamic Rows -->
-            </tbody>iv>
+            <p id="clients-count" class="clients-count" hidden></p>
+            <div id="clients-list" class="clients-grid"></div>
         </div>
     </main>
 
@@ -145,49 +196,110 @@
     <script>
         // Page Logic
         const clientsList = document.getElementById('clients-list');
+        const countEl = document.getElementById('clients-count');
         const addForm = document.getElementById('add-client-form');
         const statusDiv = document.getElementById('upload-status');
+        const submitBtn = document.getElementById('client-submit');
+        const cancelBtn = document.getElementById('client-cancel');
+        const fileInput = document.getElementById('client-file');
+        let clients = [];
+        let editingId = null;
+
+        const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '');
 
         async function loadClients() {
             try {
-                const clients = await fetchClients();
+                clients = await fetchClients();
                 clientsList.innerHTML = '';
+                countEl.hidden = false;
+                countEl.textContent = clients.length === 1
+                    ? '1 partner. The homepage "Happy Clients" number shows this count.'
+                    : clients.length + ' partners. The homepage "Happy Clients" number shows this count.';
 
                 if (clients.length === 0) {
                     clientsList.innerHTML = '<p style="color:#666; grid-column: 1/-1;">No partners found.</p>';
                 }
 
-                clients.forEach(client => {
+                clients.forEach(c => {
                     const card = document.createElement('div');
-                    card.className = 'client-card';
+                    card.className = 'client-card' + (c.id === editingId ? ' is-editing' : '');
+                    card.dataset.id = c.id;
 
-                    const badgeClass = client.category === 'IT' ? 'badge-it' : 'badge-civil';
-                    const categoryLabel = client.category ? client.category + ' PARTNER' : 'PARTNER';
+                    const badgeClass = c.category === 'IT' ? 'badge-it' : 'badge-civil';
+                    const categoryLabel = c.category ? c.category + ' PARTNER' : 'PARTNER';
+                    const logo = safeUrl(c.logo_url)
+                        ? `<img src="${esc(safeUrl(c.logo_url))}" alt="${esc(c.name)}">`
+                        : `<span class="client-logo-fallback">${esc((c.name || '?').charAt(0).toUpperCase())}</span>`;
+                    const site = safeUrl(c.website_url);
 
                     card.innerHTML = `
-                        <button class="btn-delete" onclick="removeClient('${client.id}')">&times;</button>
+                        <button class="btn-edit" data-action="edit" aria-label="Edit ${esc(c.name)}">Edit</button>
+                        <button class="btn-delete" data-action="delete" aria-label="Delete ${esc(c.name)}">&times;</button>
                         <div class="client-card-header">
-                            <img src="${client.logo_url}" alt="${client.name}">
+                            ${logo}
                             <div>
-                                <div style="font-weight:600;">${client.name}</div>
-                                <span class="badge ${badgeClass}">${categoryLabel}</span>
+                                <div style="font-weight:600;">${esc(c.name)}</div>
+                                <span class="badge ${badgeClass}">${esc(categoryLabel)}</span>
                             </div>
                         </div>
-                        <p style="font-size:0.9rem; color:#666; margin-top:0.5rem; line-height:1.4;">${client.description || 'No description.'}</p>
-                        ${client.website_url ? `<a href="${client.website_url}" target="_blank" style="font-size:0.85rem; color:var(--primary-color); text-decoration:none; margin-top:auto;">Visit Website &nearr;</a>` : ''}
+                        <p style="font-size:0.9rem; color:#666; margin-top:0.5rem; line-height:1.4;">${c.description ? esc(c.description) : 'No description.'}</p>
+                        ${site ? `<a href="${esc(site)}" target="_blank" rel="noopener noreferrer" style="font-size:0.85rem; color:var(--primary-color); text-decoration:none; margin-top:auto;">Visit Website &nearr;</a>` : ''}
                     `;
                     clientsList.appendChild(card);
                 });
             } catch (err) {
                 console.error(err);
-                clientsList.innerHTML = `<p style="color:red; grid-column: 1/-1;">Error loading partners: ${err.message}</p>`;
+                clientsList.innerHTML = `<p style="color:red; grid-column: 1/-1;">Error loading partners: ${esc(err.message)}</p>`;
             }
         }
+
+        clientsList.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            const id = btn.closest('.client-card').dataset.id;
+            if (btn.dataset.action === 'edit') startEdit(id);
+            if (btn.dataset.action === 'delete') removeClient(id);
+        });
+
+        function startEdit(id) {
+            const c = clients.find(x => String(x.id) === String(id));
+            if (!c) return;
+            editingId = c.id;
+            document.getElementById('client-name').value = c.name || '';
+            document.getElementById('client-category').value = c.category === 'Civil' ? 'Civil' : 'IT';
+            document.getElementById('client-desc').value = c.description || '';
+            document.getElementById('client-website').value = c.website_url || '';
+            fileInput.value = '';
+            fileInput.required = false;
+            document.getElementById('client-file-hint').textContent = 'Leave empty to keep the current logo. A new image is converted to WebP automatically.';
+            document.getElementById('client-form-title').textContent = 'Edit Partner: ' + (c.name || '');
+            submitBtn.innerText = 'Save Changes';
+            cancelBtn.hidden = false;
+            statusDiv.innerText = '';
+            document.querySelectorAll('.client-card').forEach(card => card.classList.toggle('is-editing', card.dataset.id === String(c.id)));
+            document.getElementById('client-form-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('client-name').focus({ preventScroll: true });
+        }
+
+        function resetForm() {
+            editingId = null;
+            addForm.reset();
+            fileInput.required = true;
+            document.getElementById('client-file-hint').textContent = 'Image will be automatically converted to WebP format.';
+            document.getElementById('client-form-title').textContent = 'Add New Partner';
+            submitBtn.innerText = 'Add Partner';
+            cancelBtn.hidden = true;
+            document.querySelectorAll('.client-card').forEach(card => card.classList.remove('is-editing'));
+        }
+
+        cancelBtn.addEventListener('click', () => { resetForm(); statusDiv.innerText = ''; });
 
         async function removeClient(id) {
             if (!confirm('Are you sure you want to delete this partner?')) return;
             try {
                 await deleteClient(id);
+                if (String(editingId) === String(id)) resetForm();
                 loadClients();
             } catch (err) {
                 alert('Failed to delete: ' + err.message);
@@ -196,31 +308,38 @@
 
         addForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const btn = addForm.querySelector('button');
+            const wasEditing = editingId;
 
             try {
-                btn.disabled = true;
-                btn.innerText = 'Processing & Uploading...';
+                submitBtn.disabled = true;
+                submitBtn.innerText = wasEditing ? 'Saving...' : 'Processing & Uploading...';
                 statusDiv.innerText = '';
 
                 const clientData = {
-                    name: document.getElementById('client-name').value,
+                    name: document.getElementById('client-name').value.trim(),
                     category: document.getElementById('client-category').value,
-                    description: document.getElementById('client-desc').value,
-                    website_url: document.getElementById('client-website').value,
+                    description: document.getElementById('client-desc').value.trim(),
+                    website_url: document.getElementById('client-website').value.trim(),
                 };
-                const file = document.getElementById('client-file').files[0];
+                const file = fileInput.files[0];
 
-                await addClient(clientData, file);
+                if (wasEditing) {
+                    await updateClient(wasEditing, clientData, file);
+                } else {
+                    await addClient(clientData, file);
+                }
 
-                addForm.reset();
+                resetForm();
                 loadClients();
-                statusDiv.innerHTML = '<span style="color:green">Partner added successfully!</span>';
+                statusDiv.innerHTML = wasEditing
+                    ? '<span style="color:green">Changes saved. The website shows them on the next page load.</span>'
+                    : '<span style="color:green">Partner added successfully!</span>';
             } catch (err) {
-                statusDiv.innerHTML = `<span style="color:red">${err.message}</span>`;
+                console.error(err);
+                statusDiv.innerHTML = `<span style="color:red">${esc(err.message)}</span>`;
             } finally {
-                btn.disabled = false;
-                btn.innerText = 'Add Partner';
+                submitBtn.disabled = false;
+                submitBtn.innerText = editingId ? 'Save Changes' : 'Add Partner';
             }
         });
 

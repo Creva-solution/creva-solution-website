@@ -22,6 +22,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (error) throw error;
 
+            shareClientsCount(clients ? clients.length : 0);
+
             if (clients && clients.length > 0) {
                 renderClients(clients, clientsContainer);
             } else if (!clientsStatic) {
@@ -29,6 +31,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         } catch (err) {
             console.error('Error loading clients:', err);
+            shareClientsCount(null);
             if (!clientsStatic) clientsContainer.innerHTML = ''; // Hide on error
         }
     }
@@ -163,6 +166,12 @@ function clientSlots(clientCount) {
 }
 
 // Content written into the HTML by tools/update-sitemap.mjs so search engines and AI tools can read it without JavaScript.
+// The homepage "Happy Clients" number (js/stats-counter.js) shows how many clients are in Admin Panel -> Clients.
+function shareClientsCount(count) {
+    window.__crevaClientsCount = count;
+    window.dispatchEvent(new CustomEvent('creva:clients-count', { detail: count }));
+}
+
 function hasPrerendered(container) {
     return !!(container && container.querySelector('[data-prerendered]'));
 }
