@@ -89,10 +89,36 @@ async function addClient(clientData, file) {
             logo_url: logoUrl,
             category: clientData.category,
             description: clientData.description,
-            website_url: clientData.website
+            website_url: clientData.website_url || clientData.website || ''
         }]);
 
     if (error) throw error;
+}
+
+// Update an existing client/partner. A new logo is optional: without one, the current logo is kept.
+async function updateClient(id, clientData, file) {
+    const client = getClient();
+    const changes = {
+        name: clientData.name,
+        category: clientData.category,
+        description: clientData.description,
+        website_url: clientData.website_url || ''
+    };
+    if (file) {
+        const webpFile = await convertToWebP(file);
+        changes.logo_url = await uploadImage(webpFile, 'clients');
+    }
+    const { data, error } = await client
+        .from('clients')
+        .update(changes)
+        .eq('id', id)
+        .select('id');
+
+    if (error) throw error;
+    if (!data || data.length === 0) {
+        throw new Error('Nothing was saved. Supabase is not allowing edits to clients yet: run admin/clients_update_policy.sql once in Supabase -> SQL Editor, then try again.');
+    }
+    return data;
 }
 
 async function deleteClient(id) {
