@@ -53,6 +53,38 @@
             justify-content: center;
         }
 
+        .btn-edit {
+            position: absolute;
+            top: 10px;
+            right: 46px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: none;
+            border-radius: 14px;
+            height: 28px;
+            padding: 0 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-edit:hover { background: #dbeafe; }
+
+        .team-card.is-editing { outline: 2px solid #3C77C3; }
+
+        .btn-cancel {
+            width: auto;
+            margin-left: 0.5rem;
+            background: #f3f4f6;
+            color: #374151;
+            border: none;
+            border-radius: 6px;
+            padding: 0.6rem 1.2rem;
+            cursor: pointer;
+        }
+
+        .team-card-header { padding-right: 90px; }
+
         .social-links {
             display: flex;
             gap: 0.5rem;
@@ -82,8 +114,8 @@
             <h1>Manage Team Members</h1>
 
             <!-- Add Team Form -->
-            <div style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #eee;">
-                <h3>Add New Team Member</h3>
+            <div id="team-form-section" style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #eee;">
+                <h3 id="team-form-title">Add New Team Member</h3>
                 <form id="add-team-form" style="margin-top: 1rem;">
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                         <div class="form-group">
@@ -124,20 +156,17 @@
                     <div class="form-group">
                         <label>Profile Photo</label>
                         <input type="file" id="team-file" class="form-control" accept="image/*" required>
-                        <small style="color: #666;">Image will be automatically converted to WebP format.</small>
+                        <small id="team-file-hint" style="color: #666;">Image will be automatically converted to WebP format.</small>
                     </div>
 
-                    <button type="submit" class="btn-primary" style="width: auto;">Add Team Member</button>
+                    <button type="submit" id="team-submit" class="btn-primary" style="width: auto;">Add Team Member</button>
+                    <button type="button" id="team-cancel" class="btn-cancel" hidden>Cancel</button>
                 </form>
                 <div id="upload-status" style="margin-top: 0.5rem; font-size: 0.9rem;"></div>
             </div>
 
             <!-- List Team -->
-            <div id="team-list" class="team-grid">
-                <tbody id="team-table-body" class="bg-white divide-y divide-gray-200">
-                    <!-- Dynamic Rows -->
-                </tbody>
-            </div>
+            <div id="team-list" class="team-grid"></div>
         </div>
     </main>
 
@@ -150,10 +179,19 @@
         const teamList = document.getElementById('team-list');
         const addForm = document.getElementById('add-team-form');
         const statusDiv = document.getElementById('upload-status');
+        const submitBtn = document.getElementById('team-submit');
+        const cancelBtn = document.getElementById('team-cancel');
+        const fileInput = document.getElementById('team-file');
+        const FIELDS = { name: 'team-name', role: 'team-role', bio: 'team-bio', linkedin_url: 'team-linkedin', instagram_url: 'team-instagram', facebook_url: 'team-facebook' };
+        let members = [];
+        let editingId = null;
+
+        const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
         async function loadTeam() {
             try {
                 const team = await fetchTeamMembers();
+                members = team;
                 teamList.innerHTML = '';
 
                 if (team.length === 0) {
@@ -162,23 +200,27 @@
 
                 team.forEach(member => {
                     const card = document.createElement('div');
-                    card.className = 'team-card';
+                    card.className = 'team-card' + (member.id === editingId ? ' is-editing' : '');
 
                     let socialHtml = '';
                     if (member.linkedin_url) socialHtml += '<span class="social-tag">LinkedIn</span>';
                     if (member.instagram_url) socialHtml += '<span class="social-tag">Instagram</span>';
                     if (member.facebook_url) socialHtml += '<span class="social-tag">Facebook</span>';
 
+                    const photo = member.photo_url
+                        ? `<img src="${esc(member.photo_url)}" alt="${esc(member.name)}">`
+                        : `<span style="width:60px;height:60px;border-radius:50%;background:#eff6ff;color:#3C77C3;display:flex;align-items:center;justify-content:center;font-weight:700;">${esc((member.name || '?').charAt(0).toUpperCase())}</span>`;
                     card.innerHTML = `
-                        <button class="btn-delete" onclick="removeTeamMember('${member.id}')">&times;</button>
+                        <button class="btn-edit" onclick="startEdit('${esc(member.id)}')" aria-label="Edit ${esc(member.name)}">Edit</button>
+                        <button class="btn-delete" onclick="removeTeamMember('${esc(member.id)}')" aria-label="Delete ${esc(member.name)}">&times;</button>
                         <div class="team-card-header">
-                            <img src="${member.photo_url || 'https://via.placeholder.com/60'}" alt="${member.name}">
+                            ${photo}
                             <div>
-                                <div style="font-weight:bold; font-size:1.1rem;">${member.name}</div>
-                                <div style="color:var(--primary-color); font-size:0.9rem; font-weight:500;">${member.role}</div>
+                                <div style="font-weight:bold; font-size:1.1rem;">${esc(member.name)}</div>
+                                <div style="color:var(--primary-color); font-size:0.9rem; font-weight:500;">${esc(member.role)}</div>
                             </div>
                         </div>
-                        <p style="font-size:0.9rem; color:#555; line-height:1.5; margin-bottom:1rem;">${member.bio || ''}</p>
+                        <p style="font-size:0.9rem; color:#555; line-height:1.5; margin-bottom:1rem;">${esc(member.bio)}</p>
                         <div class="social-links">${socialHtml}</div>
                     `;
                     teamList.appendChild(card);
@@ -193,42 +235,82 @@
             if (!confirm('Are you sure you want to delete this team member?')) return;
             try {
                 await deleteTeamMember(id);
+                if (editingId === id) resetForm();
                 loadTeam();
             } catch (err) {
                 alert('Failed to delete: ' + err.message);
             }
         }
 
+        function startEdit(id) {
+            const m = members.find(x => String(x.id) === String(id));
+            if (!m) return;
+            editingId = m.id;
+            Object.entries(FIELDS).forEach(([key, el]) => { document.getElementById(el).value = m[key] || ''; });
+            fileInput.value = '';
+            fileInput.required = false;
+            document.getElementById('team-file-hint').textContent = 'Leave empty to keep the current photo. A new image is converted to WebP automatically.';
+            document.getElementById('team-form-title').textContent = 'Edit Team Member: ' + (m.name || '');
+            submitBtn.innerText = 'Save Changes';
+            cancelBtn.hidden = false;
+            statusDiv.innerText = '';
+            document.querySelectorAll('.team-card').forEach(c => c.classList.remove('is-editing'));
+            const btn = document.querySelector(`.btn-edit[onclick="startEdit('${CSS.escape(String(m.id))}')"]`);
+            if (btn) btn.closest('.team-card').classList.add('is-editing');
+            document.getElementById('team-form-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('team-name').focus({ preventScroll: true });
+        }
+
+        function resetForm() {
+            editingId = null;
+            addForm.reset();
+            fileInput.required = true;
+            document.getElementById('team-file-hint').textContent = 'Image will be automatically converted to WebP format.';
+            document.getElementById('team-form-title').textContent = 'Add New Team Member';
+            submitBtn.innerText = 'Add Team Member';
+            cancelBtn.hidden = true;
+            document.querySelectorAll('.team-card').forEach(c => c.classList.remove('is-editing'));
+        }
+
+        cancelBtn.addEventListener('click', () => { resetForm(); statusDiv.innerText = ''; });
+
         addForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const btn = addForm.querySelector('button');
+            const btn = submitBtn;
+            const wasEditing = editingId;
 
             try {
                 btn.disabled = true;
-                btn.innerText = 'Processing & Uploading...';
+                btn.innerText = wasEditing ? 'Saving...' : 'Processing & Uploading...';
                 statusDiv.innerText = '';
 
                 const teamData = {
-                    name: document.getElementById('team-name').value,
-                    role: document.getElementById('team-role').value,
-                    bio: document.getElementById('team-bio').value,
-                    linkedin_url: document.getElementById('team-linkedin').value,
-                    instagram_url: document.getElementById('team-instagram').value,
-                    facebook_url: document.getElementById('team-facebook').value,
+                    name: document.getElementById('team-name').value.trim(),
+                    role: document.getElementById('team-role').value.trim(),
+                    bio: document.getElementById('team-bio').value.trim(),
+                    linkedin_url: document.getElementById('team-linkedin').value.trim(),
+                    instagram_url: document.getElementById('team-instagram').value.trim(),
+                    facebook_url: document.getElementById('team-facebook').value.trim(),
                 };
-                const file = document.getElementById('team-file').files[0];
+                const file = fileInput.files[0];
 
-                await addTeamMember(teamData, file);
+                if (wasEditing) {
+                    await updateTeamMember(wasEditing, teamData, file);
+                } else {
+                    await addTeamMember(teamData, file);
+                }
 
-                addForm.reset();
+                resetForm();
                 loadTeam();
-                statusDiv.innerHTML = '<span style="color:green">Team member added successfully!</span>';
+                statusDiv.innerHTML = wasEditing
+                    ? '<span style="color:green">Changes saved. The website shows them on the next page load.</span>'
+                    : '<span style="color:green">Team member added successfully!</span>';
             } catch (err) {
                 console.error(err)
-                statusDiv.innerHTML = `<span style="color:red">${err.message}</span>`;
+                statusDiv.innerHTML = `<span style="color:red">${esc(err.message)}</span>`;
             } finally {
                 btn.disabled = false;
-                btn.innerText = 'Add Team Member';
+                btn.innerText = editingId ? 'Save Changes' : 'Add Team Member';
             }
         });
 

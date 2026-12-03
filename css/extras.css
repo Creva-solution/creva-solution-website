@@ -566,9 +566,9 @@ textarea.ct-input { resize: vertical; min-height: 8rem; }
 .breadcrumb-left ol { justify-content: flex-start; }
 .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
 
-/* Footer legal links are generated from Supabase; hide until resolved (auto-reveal after 3s if the lookup hangs) */
-[data-legal-links][data-pending] { visibility: hidden; animation: legal-reveal 0s 3s forwards; }
-@keyframes legal-reveal { to { visibility: visible; } }
+/* Footer legal links are generated from Supabase (Admin Panel -> Legal Pages). They stay hidden, heading
+   included, until Supabase confirms a page is Visible; if the lookup fails they stay hidden. */
+[data-legal-links][data-pending], h4:has(+ [data-legal-links][data-pending]) { display: none !important; }
 [data-legal-links][hidden], h4[hidden] { display: none !important; }
 
 /* ---------- Service area + related guides (service pages) ---------- */
