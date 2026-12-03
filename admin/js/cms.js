@@ -140,6 +140,27 @@ async function addTeamMember(teamData, file) {
     return data;
 }
 
+// Update an existing team member. A new photo is optional: without one, the current photo is kept.
+async function updateTeamMember(id, teamData, file) {
+    const client = getClient();
+    const changes = { ...teamData };
+    if (file) {
+        const webpFile = await convertToWebP(file);
+        changes.photo_url = await uploadImage(webpFile, 'team');
+    }
+    const { data, error } = await client
+        .from('team_members')
+        .update(changes)
+        .eq('id', id)
+        .select('id');
+
+    if (error) throw error;
+    if (!data || data.length === 0) {
+        throw new Error('Nothing was saved. Supabase is not allowing edits to team members yet: run admin/team_update_policy.sql once in Supabase -> SQL Editor, then try again.');
+    }
+    return data;
+}
+
 async function deleteTeamMember(id) {
     const client = getClient();
     const { error } = await client
