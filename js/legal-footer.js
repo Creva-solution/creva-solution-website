@@ -3,6 +3,11 @@
 // so a hidden page simply is not in the result. If the lookup fails, the links and the "Legal" heading stay
 // hidden (fail-closed), so a page switched off in the admin panel never shows by accident.
 (function () {
+    // Master switch for the whole footer "Legal" section (heading + links) on every page.
+    // false = hidden everywhere, whatever Admin Panel -> Legal Pages says.
+    // true  = shown, with each link following its Visible/Hidden switch in the admin panel.
+    var SHOW_LEGAL_IN_FOOTER = false;
+
     var URL_ = 'https://xtivwelnoccdontbrxft.supabase.co/rest/v1/legal_pages?select=slug,title&is_visible=eq.true';
     var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0aXZ3ZWxub2NjZG9udGJyeGZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAyMDk2NjgsImV4cCI6MjA4NTc4NTY2OH0.zImQM_l1437a62HpO-lAqkWbp0KxOqz9Hg9OmqHgoXU';
     var ORDER = ['privacy-policy', 'terms-and-conditions'];
@@ -10,6 +15,12 @@
     var list = document.querySelector('[data-legal-links]');
     if (!list) return;
     var heading = list.previousElementSibling;   // the "Legal" h4
+    if (!SHOW_LEGAL_IN_FOOTER) {
+        list.hidden = true;
+        if (heading) heading.hidden = true;
+        list.removeAttribute('data-pending');
+        return;
+    }
     var first = list.querySelector('li');
     var link = first && first.querySelector('a');
     if (!link) { hideAll(); return; }
