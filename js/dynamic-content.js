@@ -13,11 +13,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     const client = window.supabaseClient;
 
+    // Loading placeholders on every live section at once (the lists below load one after another)
+    [['clients-container', 'clients-scroll'], ['testimonials-container', 'testimonials'], ['portfolio-grid', 'portfolio']]
+        .forEach(([id, type]) => { const el = document.getElementById(id); if (el && hasPrerendered(el)) startLoading(el, type); });
+
     // 2. Load Clients (Partners)
     const clientsContainer = document.getElementById('clients-container');
     if (clientsContainer) {
         const clientsStatic = hasPrerendered(clientsContainer);
         if (!clientsStatic) showSkeleton(clientsContainer, 'clients-scroll'); // Show skeleton
+        else startLoading(clientsContainer, 'clients-scroll'); // skeleton over the cards already in the HTML
         try {
             const { data: clients, error } = await client
                 .from('clients')
@@ -28,6 +33,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             shareClientsCount(clients ? clients.length : 0);
 
+            stopLoading(clientsContainer);
             if (clients && clients.length > 0) {
                 renderClients(clients, clientsContainer);
             } else if (!clientsStatic) {
@@ -37,6 +43,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             console.error('Error loading clients:', err);
             shareClientsCount(null);
             if (!clientsStatic) clientsContainer.innerHTML = ''; // Hide on error
+            stopLoading(clientsContainer); // no network: show the cards already in the HTML
         }
     }
 
@@ -45,6 +52,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (testimonialsContainer) {
         const testimonialsStatic = hasPrerendered(testimonialsContainer);
         if (!testimonialsStatic) showSkeleton(testimonialsContainer, 'testimonials'); // Show skeleton
+        else startLoading(testimonialsContainer, 'testimonials'); // skeleton over the cards already in the HTML
         try {
             const { data: testimonials, error } = await client
                 .from('testimonials')
@@ -53,14 +61,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (error) throw error;
 
+            stopLoading(testimonialsContainer); // first, so the strip measures cards that are visible
             if (testimonials && testimonials.length > 0) {
                 renderTestimonials(testimonials, testimonialsContainer);
-            } else if (!testimonialsStatic) {
+            }
+            if (!(testimonials && testimonials.length > 0) && !testimonialsStatic) {
                 const section = testimonialsContainer.closest('section');
                 if (section) section.style.display = 'none'; // no empty "What Our Clients Say" block
             }
         } catch (err) {
             console.error('Error loading testimonials:', err);
+            stopLoading(testimonialsContainer); // no network: show the cards already in the HTML
             if (!testimonialsStatic) testimonialsContainer.innerHTML = '';
         }
     }
@@ -127,10 +138,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (itClientsGrid || civilClientsGrid || document.getElementById('portfolio-grid')) {
         if (itClientsGrid) showSkeleton(itClientsGrid, 'clients-grid');
         if (civilClientsGrid) showSkeleton(civilClientsGrid, 'clients-grid');
+        const portfolioGrid = document.getElementById('portfolio-grid');
+        if (portfolioGrid) startLoading(portfolioGrid, 'portfolio');
 
         try {
             const { data: clients, error } = await client.from('clients').select('*').order('created_at', { ascending: false });
             if (error) throw error;
+            if (portfolioGrid) stopLoading(portfolioGrid);
             if (clients && clients.length > 0) {
                 renderPortfolioClients(clients);
                 if (itClientsGrid) {
@@ -150,6 +164,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         } catch (err) {
             console.error('Error loading clients page:', err);
+            if (portfolioGrid) stopLoading(portfolioGrid); // no network: show the cards already in the HTML
             const errorMsg = `<div class="col-span-4 text-center text-red-500 p-4 border border-red-100 rounded-lg bg-red-50"><p class="font-bold">Error loading clients</p><p class="text-sm">${err.message}</p></div>`;
             if (itClientsGrid) itClientsGrid.innerHTML = errorMsg;
             if (civilClientsGrid) civilClientsGrid.innerHTML = errorMsg;
@@ -485,6 +500,40 @@ function renderClientsGrid(items, container) {
 }
 
 // Skeleton Loader Function
+// Loading placeholders for sections whose cards are already written into the HTML (for search engines).
+// The cards stay in the page but are hidden behind grey placeholder shapes until the live list arrives;
+// if it can't load (no network), the placeholders go away and the cards from the HTML show.
+function startLoading(container, type) {
+    if (!container || container.querySelector(':scope > .dc-skel')) return;
+    setTimeout(() => stopLoading(container), 8000); // slow network: show the cards in the HTML after 8 seconds
+    const one = {
+        'testimonials': `<div class="dc-skel-card bg-white rounded-xl p-8 flex flex-col">
+                <div class="h-4 w-full skeleton mb-3"></div><div class="h-4 w-full skeleton mb-3"></div>
+                <div class="h-4 w-full skeleton mb-3"></div><div class="h-4 w-2/3 skeleton"></div>
+                <div class="flex items-center mt-auto pt-6"><div class="w-14 h-14 rounded-full skeleton mr-4"></div>
+                <div><div class="h-4 w-32 skeleton mb-2"></div><div class="h-3 w-20 skeleton"></div></div></div></div>`,
+        'portfolio': `<div class="dc-skel-card bg-white rounded-2xl overflow-hidden">
+                <div class="h-48 skeleton"></div><div class="p-6"><div class="h-4 w-24 skeleton mb-4"></div>
+                <div class="h-5 w-1/2 skeleton mb-3"></div><div class="h-4 w-full skeleton mb-2"></div><div class="h-4 w-5/6 skeleton"></div></div></div>`,
+        'clients-scroll': '<div class="w-32 h-16 skeleton rounded-lg"></div>'
+    }[type] || '';
+    const n = type === 'clients-scroll' ? 5 : 3;
+    const skel = document.createElement('div');
+    skel.className = 'dc-skel dc-skel-' + type;
+    skel.setAttribute('aria-hidden', 'true');
+    skel.innerHTML = Array(n).fill(one).join('');
+    container.classList.add('dc-loading');
+    container.setAttribute('aria-busy', 'true');
+    container.prepend(skel);
+}
+
+function stopLoading(container) {
+    if (!container) return;
+    container.querySelectorAll(':scope > .dc-skel').forEach(el => el.remove());
+    container.classList.remove('dc-loading');
+    container.removeAttribute('aria-busy');
+}
+
 function showSkeleton(container, type) {
     container.innerHTML = ''; // Clear previous content
     let skeletonHTML = '';
