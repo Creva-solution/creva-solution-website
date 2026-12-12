@@ -593,31 +593,31 @@ textarea.ct-input { resize: vertical; min-height: 8rem; }
 @media (prefers-reduced-motion: reduce) { .cs-odo-strip { transition: none; } }
 /* Home page testimonials: auto-scrolling strip, right to left (js/dynamic-content.js initTestimonialMarquee).
    Before the script runs (or without it) the cards sit in a row people can swipe. */
-.tm-marquee { --tm-card-h: 24rem; display: flex; gap: 1.5rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .5rem 0 1.5rem; }
-.tm-marquee > :not(.tm-track):not(.dc-skel) { flex: 0 0 min(85vw, 24rem); height: var(--tm-card-h); scroll-snap-align: start; }
-.tm-marquee.tm-ready { display: block; overflow: hidden; scroll-snap-type: none;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-          mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent); }
-.tm-track { display: flex; width: max-content; }
-.tm-track > * { flex: 0 0 auto; width: min(85vw, 24rem); height: var(--tm-card-h); margin-right: 1.5rem; }
-/* Every card the same size: long quotes are cut after 6 lines, the name row stays at the bottom */
-.tm-marquee > * > div, .tm-track > * > div { height: 100%; }
-.tm-marquee .flex-grow { min-height: 0; overflow: hidden; }
-.tm-marquee .flex-grow p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
-@media (max-width: 480px) { .tm-marquee { --tm-card-h: 23rem; } .tm-marquee .flex-grow p { font-size: 1rem; } }
-.tm-marquee.tm-animate .tm-track { animation: tm-scroll var(--tm-duration, 40s) linear infinite; }
-.tm-marquee.tm-animate:hover .tm-track,
-.tm-marquee.tm-animate:focus-within .tm-track { animation-play-state: paused; }
-@keyframes tm-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.tm-marquee { display: flex; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .5rem 0 1.5rem; }
+.tm-marquee > :not(.tm-track):not(.dc-skel) { flex: 0 0 min(85vw, 23rem); scroll-snap-align: start; }
+.tm-marquee.tm-ready { display: block; overflow: hidden; scroll-snap-type: none; }
+/* Cards in a row share the tallest card's height, and every review shows in full */
+.tm-track { display: flex; align-items: stretch; width: max-content; will-change: transform; }
+.tm-track > * { flex: 0 0 auto; width: min(85vw, 23rem); margin: 0 1.25rem 0 0; }
+.tm-marquee > * > .gr-card, .tm-track > * > .gr-card { height: 100%; }
 @media (prefers-reduced-motion: reduce) {
-  .tm-marquee.tm-ready { overflow-x: auto; scroll-snap-type: x mandatory; -webkit-mask-image: none; mask-image: none; }
+  .tm-marquee.tm-ready { overflow-x: auto; scroll-snap-type: x mandatory; }
   .tm-track > * { scroll-snap-align: start; }
-  .tm-marquee .tm-track { animation: none !important; }
+  .tm-marquee .tm-track { transform: none !important; transition: none !important; }
 }
+/* Review cards in the style of a Google review: initial, name, stars, then the full text */
+.gr-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 1.25rem 1.25rem 1.5rem; box-shadow: 0 1px 3px rgba(60,64,67,.12); display: flex; flex-direction: column; }
+.gr-head { display: flex; align-items: center; gap: .75rem; margin-bottom: .6rem; }
+.gr-avatar { width: 2.5rem; height: 2.5rem; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; font-size: 1.1rem; background: var(--gr-c, #1a73e8); }
+.gr-name { font-weight: 600; color: #202124; font-size: 1rem; line-height: 1.3; margin: 0; }
+.gr-stars { color: #fbbc04; font-size: 1.1rem; letter-spacing: 2px; line-height: 1; margin-bottom: .75rem; }
+.gr-stars .off { color: #dadce0; }
+.gr-text { margin: 0; }
+.gr-text p { color: #3c4043; font-size: .975rem; line-height: 1.6; margin: 0; }
 /* Loading placeholders over cards that are already in the HTML (js/dynamic-content.js startLoading) */
 .dc-loading > :not(.dc-skel) { display: none !important; }
 .dc-skel { display: flex; gap: 1.5rem; overflow: hidden; }
 .dc-skel-clients-scroll { align-items: center; justify-content: center; gap: 4rem; padding: 1rem 0; opacity: .5; }
-.dc-skel-testimonials .dc-skel-card { flex: 0 0 min(85vw, 24rem); height: var(--tm-card-h, 24rem); box-shadow: 0 1px 2px rgba(0,0,0,.05); border: 1px solid #f3f4f6; }
+.dc-skel-testimonials .dc-skel-card { flex: 0 0 min(85vw, 23rem); height: 15rem; box-shadow: 0 1px 2px rgba(0,0,0,.05); border: 1px solid #f3f4f6; }
 #portfolio-grid > .dc-skel { display: contents; }
 .dc-skel-portfolio .dc-skel-card { border: 1px solid #f3f4f6; }

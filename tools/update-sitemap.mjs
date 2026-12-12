@@ -301,19 +301,19 @@ function logosHtml(list) {
     return `<div class="cl-row" data-prerendered style="flex-wrap:wrap;--cl-w:10rem">${items}</div>`;
 }
 
+// Same Google-review style card as js/dynamic-content.js testimonialCardHtml (keep the two in step)
 function testimonialsHtml(list) {
-    return list.slice(0, 3).filter(t => (t.quote || '').trim() && (t.name || '').trim()).map(t => {
-        const name = esc(t.name.trim());
-        const initials = esc(t.name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase());
-        const avatarCls = 'w-14 h-14 rounded-full mr-4 shadow-sm border-2 border-white ring-1 ring-gray-100';
-        const avatar = httpUrl(t.photo_url)
-            ? `<img src="${esc(httpUrl(t.photo_url))}" alt="${name}" class="${avatarCls} object-cover" loading="lazy" decoding="async" />`
-            : `<span class="${avatarCls} flex items-center justify-center bg-blue-50 text-primary font-bold text-lg flex-shrink-0" aria-hidden="true">${initials}</span>`;
-        return `<figure class="h-full" data-prerendered><div class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 h-full flex flex-col relative overflow-hidden">` +
-            `<blockquote class="relative z-10 flex-grow border-l-4 border-primary/20 pl-6 my-4"><p class="text-gray-600 text-lg leading-relaxed">${esc(t.quote.trim())}</p></blockquote>` +
-            `<figcaption class="flex items-center mt-8 relative z-10 pt-6 border-t border-gray-100">${avatar}` +
-            `<div><p class="font-bold text-dark text-lg">${name}</p><p class="text-sm text-primary font-medium tracking-wide uppercase">${esc((t.role || 'Client').trim())}</p></div>` +
-            `</figcaption></div></figure>`;
+    const colors = ['#1a73e8', '#d93025', '#188038', '#e37400', '#9334e6', '#007b83'];
+    return list.filter(t => (t.quote || '').trim() && (t.name || '').trim()).map(t => {
+        const name = t.name.trim();
+        const r = Math.round(Number(t.rating));
+        const rating = r >= 1 && r <= 5 ? r : 5;
+        let h = 0; for (const ch of name) h += ch.codePointAt(0);
+        const stars = '★'.repeat(rating) + (rating < 5 ? `<span class="off">${'★'.repeat(5 - rating)}</span>` : '');
+        return `<figure class="h-full" data-prerendered><div class="gr-card">` +
+            `<div class="gr-head"><span class="gr-avatar" style="--gr-c:${colors[h % colors.length]}" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span><p class="gr-name">${esc(name)}</p></div>` +
+            `<div class="gr-stars" role="img" aria-label="${rating} out of 5 stars">${stars}</div>` +
+            `<blockquote class="gr-text"><p>${esc(t.quote.trim())}</p></blockquote></div></figure>`;
     }).join('\n');
 }
 

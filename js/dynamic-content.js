@@ -195,13 +195,20 @@ function hasPrerendered(container) {
     return !!(container && container.querySelector('[data-prerendered]'));
 }
 
-function testimonialAvatar(item) {
-    const cls = 'w-14 h-14 rounded-full mr-4 shadow-sm border-2 border-white ring-1 ring-gray-100';
-    if (item.photo_url) {
-        return `<img src="${escapeAttr(item.photo_url)}" alt="${escapeAttr(item.name)}" class="${cls} object-cover" loading="lazy" decoding="async" />`;
-    }
-    const initials = String(item.name || 'C').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-    return `<span class="${cls} flex items-center justify-center bg-blue-50 text-primary font-bold text-lg flex-shrink-0" aria-hidden="true">${escapeAttr(initials)}</span>`;
+// One review card in the style of a Google review: coloured initial, name, stars, then the full text.
+// Stars use the testimonial's rating (1 to 5) when Admin Panel saves one, otherwise 5.
+function testimonialCardHtml(item) {
+    const name = String(item.name || 'Client').trim();
+    const r = Math.round(Number(item.rating));
+    const rating = r >= 1 && r <= 5 ? r : 5;
+    const colors = ['#1a73e8', '#d93025', '#188038', '#e37400', '#9334e6', '#007b83'];
+    let h = 0; for (const ch of name) h += ch.codePointAt(0);
+    const stars = '★'.repeat(rating) + (rating < 5 ? `<span class="off">${'★'.repeat(5 - rating)}</span>` : '');
+    return `<div class="gr-card">
+        <div class="gr-head"><span class="gr-avatar" style="--gr-c:${colors[h % colors.length]}" aria-hidden="true">${escapeAttr(name.charAt(0).toUpperCase())}</span><p class="gr-name">${escapeAttr(name)}</p></div>
+        <div class="gr-stars" role="img" aria-label="${rating} out of 5 stars">${stars}</div>
+        <blockquote class="gr-text"><p>${escapeAttr(String(item.quote || '').trim())}</p></blockquote>
+    </div>`;
 }
 
 function escapeAttr(s) {
@@ -300,31 +307,11 @@ function renderTestimonials(items, container) {
 
     // Every testimonial goes into the auto-scrolling strip (no AOS here: the strip moves the cards itself)
     items.forEach((item) => {
-        const div = document.createElement('div');
-        div.className = "h-full";
-
-        div.innerHTML = `
-            <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 transition-all duration-300 hover:shadow-lg hover:-translate-y-1 p-8 h-full flex flex-col relative overflow-hidden">
-                <!-- Soft background quote icon -->
-                <i data-lucide="quote" class="text-blue-50/50 absolute -top-4 -right-4 rotate-12 w-[120px] h-[120px]" stroke-width="1"></i>
-
-                <!-- Content with left accent line for emphasis -->
-                <div class="relative z-10 flex-grow border-l-4 border-primary/20 pl-6 my-4">
-                    <p class="text-gray-600 text-lg leading-relaxed">
-                        ${escapeAttr(item.quote)}
-                    </p>
-                </div>
-
-                <div class="flex items-center mt-8 relative z-10 pt-6 border-t border-gray-100">
-                    ${testimonialAvatar(item)}
-                    <div>
-                        <h4 class="font-bold text-dark text-lg">${escapeAttr(item.name)}</h4>
-                        <p class="text-sm text-primary font-medium tracking-wide uppercase">${escapeAttr(item.role || 'Client')}</p>
-                    </div>
-                </div>
-            </div>
-        `;
-        container.appendChild(div);
+        if (!String(item.quote || '').trim()) return;
+        const fig = document.createElement('figure');
+        fig.className = 'h-full';
+        fig.innerHTML = testimonialCardHtml(item);
+        container.appendChild(fig);
     });
 
     // Re-init generic icons/animations if needed, though Lucide usually needs explicit re-run
@@ -332,23 +319,24 @@ function renderTestimonials(items, container) {
     initTestimonialMarquee(container);
 }
 
-// Home page testimonials: a strip that scrolls left to right on its own and pauses on hover or keyboard focus.
+// Home page testimonials: a strip that moves right to left one review at a time. Each review stays still
+// long enough to read in full, then the next slides in. It pauses on hover, touch or keyboard focus.
 // The real cards stay in the HTML for search engines; the copies added to make the loop seamless are hidden
 // from screen readers and keyboard. With "reduce motion" turned on, it is a plain strip people can swipe.
 function initTestimonialMarquee(container) {
+    if (container._tmTimer) clearTimeout(container._tmTimer);
     const old = container.querySelector(':scope > .tm-track');
     const cards = old
         ? Array.from(old.children).filter(el => !el.hasAttribute('data-tm-clone'))
-        : Array.from(container.children);
+        : Array.from(container.children).filter(el => !el.classList.contains('dc-skel'));
     if (!cards.length) return;
 
     const track = document.createElement('div');
     track.className = 'tm-track';
     cards.forEach(c => { c.removeAttribute('data-aos'); c.removeAttribute('data-aos-delay'); track.appendChild(c); });
-    container.innerHTML = '';
+    container.querySelectorAll(':scope > :not(.dc-skel)').forEach(el => el.remove());
     container.appendChild(track);
     container.classList.add('tm-ready');
-    container.classList.remove('tm-animate');
 
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
@@ -359,18 +347,42 @@ function initTestimonialMarquee(container) {
         copy.inert = true;
         track.appendChild(copy);
     });
-    // Fill at least one screen width, then repeat that whole run once, so sliding by half loops without a jump
+    // One full copy of the reviews after the real ones, plus more until a screen is always filled
+    addSet();
     let guard = 0;
-    while (track.getBoundingClientRect().width < container.clientWidth && guard++ < 12) addSet();
-    const sets = track.children.length / cards.length;
-    for (let i = 0; i < sets; i++) addSet();
+    while (track.scrollWidth < container.clientWidth + track.children[cards.length].offsetLeft && guard++ < 8) addSet();
 
-    const half = track.getBoundingClientRect().width / 2;
-    track.style.setProperty('--tm-duration', Math.max(20, Math.round(half / 40)) + 's'); // about 40px a second
-    container.classList.add('tm-animate');
+    // Reading time for each review: about 0.3 seconds a word, between 4 and 12 seconds
+    const hold = cards.map(c => Math.min(12000, Math.max(4000, (c.textContent.trim().split(/\s+/).length) * 300)));
+    let i = 0;
+    const go = (idx, animate) => {
+        track.style.transition = animate ? 'transform .8s ease' : 'none';
+        track.style.transform = `translateX(-${track.children[idx].offsetLeft}px)`;
+    };
+    const next = () => {
+        container._tmTimer = setTimeout(() => {
+            if (container._tmPaused || document.hidden) return next();
+            i += 1;
+            go(i, true);
+            if (i === cards.length) {
+                // Reached the copy of the first review: jump back to the real one without a visible move
+                setTimeout(() => { i = 0; go(0, false); next(); }, 850);
+            } else next();
+        }, hold[i % cards.length]);
+    };
+    go(0, false);
+    next();
 
-    if (!container.dataset.tmResize) {
-        container.dataset.tmResize = '1';
+    if (!container.dataset.tmBound) {
+        container.dataset.tmBound = '1';
+        const pause = () => { container._tmPaused = true; };
+        const resume = () => { container._tmPaused = false; };
+        container.addEventListener('mouseenter', pause);
+        container.addEventListener('mouseleave', resume);
+        container.addEventListener('focusin', pause);
+        container.addEventListener('focusout', resume);
+        container.addEventListener('touchstart', pause, { passive: true });
+        container.addEventListener('touchend', () => setTimeout(resume, 3000), { passive: true });
         let w = window.innerWidth, t;
         window.addEventListener('resize', () => {
             clearTimeout(t);
@@ -507,11 +519,11 @@ function startLoading(container, type) {
     if (!container || container.querySelector(':scope > .dc-skel')) return;
     setTimeout(() => stopLoading(container), 8000); // slow network: show the cards in the HTML after 8 seconds
     const one = {
-        'testimonials': `<div class="dc-skel-card bg-white rounded-xl p-8 flex flex-col">
+        'testimonials': `<div class="dc-skel-card bg-white rounded-xl p-5 flex flex-col">
+                <div class="flex items-center mb-3"><div class="w-10 h-10 rounded-full skeleton mr-3"></div><div class="h-4 w-28 skeleton"></div></div>
+                <div class="h-4 w-24 skeleton mb-4"></div>
                 <div class="h-4 w-full skeleton mb-3"></div><div class="h-4 w-full skeleton mb-3"></div>
-                <div class="h-4 w-full skeleton mb-3"></div><div class="h-4 w-2/3 skeleton"></div>
-                <div class="flex items-center mt-auto pt-6"><div class="w-14 h-14 rounded-full skeleton mr-4"></div>
-                <div><div class="h-4 w-32 skeleton mb-2"></div><div class="h-3 w-20 skeleton"></div></div></div></div>`,
+                <div class="h-4 w-full skeleton mb-3"></div><div class="h-4 w-2/3 skeleton"></div></div>`,
         'portfolio': `<div class="dc-skel-card bg-white rounded-2xl overflow-hidden">
                 <div class="h-48 skeleton"></div><div class="p-6"><div class="h-4 w-24 skeleton mb-4"></div>
                 <div class="h-5 w-1/2 skeleton mb-3"></div><div class="h-4 w-full skeleton mb-2"></div><div class="h-4 w-5/6 skeleton"></div></div></div>`,
