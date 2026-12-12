@@ -595,10 +595,11 @@ textarea.ct-input { resize: vertical; min-height: 8rem; }
    Before the script runs (or without it) the cards sit in a row people can swipe. */
 .tm-marquee { display: flex; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .5rem 0 1.5rem; }
 .tm-marquee > :not(.tm-track):not(.dc-skel) { flex: 0 0 min(85vw, 23rem); scroll-snap-align: start; }
-/* Scrolls on its own; people can also swipe or drag it sideways (js/dynamic-content.js initTestimonialMarquee) */
-.tm-marquee.tm-ready { display: block; overflow-x: auto; overflow-y: hidden; scroll-snap-type: none; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; cursor: grab; }
-.tm-marquee.tm-ready::-webkit-scrollbar { display: none; }
-.tm-marquee.tm-dragging { cursor: grabbing; user-select: none; }
+/* Moves on its own (the script sets a transform on .tm-track); people swipe or drag it sideways like a photo
+   gallery. touch-action: pan-y keeps up/down page scrolling working with a finger on the strip. */
+.tm-marquee.tm-ready { display: block; overflow: hidden; scroll-snap-type: none; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.tm-marquee.tm-dragging { cursor: grabbing; }
+.tm-marquee.tm-ready .tm-track { will-change: transform; }
 /* Cards in a row share the tallest card's height, and every review shows in full */
 .tm-track { display: flex; align-items: stretch; width: max-content; }
 .tm-track > * { flex: 0 0 auto; width: min(85vw, 23rem); height: auto; margin: 0 1.25rem 0 0; } /* auto (not h-full) lets the row stretch every card to the tallest */
