@@ -2,6 +2,10 @@
 // Fetches content from Supabase for the public website
 
 document.addEventListener('DOMContentLoaded', async () => {
+    // Home page testimonials scroll on their own, also when the CMS can't load
+    const tmBox = document.getElementById('testimonials-container');
+    if (tmBox) initTestimonialMarquee(tmBox);
+
     // 1. Check for Supabase Client
     if (typeof supabase === 'undefined' || !window.supabaseClient) {
         console.warn('Supabase client not initialized. CMS content cannot be loaded.');
@@ -279,14 +283,10 @@ function drawClients() {
 function renderTestimonials(items, container) {
     container.innerHTML = ''; // Clear hardcoded
 
-    // Limit to 3 items for the grid layout
-    const displayItems = items.slice(0, 3);
-
-    displayItems.forEach((item, index) => {
+    // Every testimonial goes into the auto-scrolling strip (no AOS here: the strip moves the cards itself)
+    items.forEach((item) => {
         const div = document.createElement('div');
-        div.setAttribute('data-aos', 'fade-up');
-        div.setAttribute('data-aos-delay', (index * 100).toString());
-        div.className = "h-full"; // Ensure height matches for grid
+        div.className = "h-full";
 
         div.innerHTML = `
             <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 transition-all duration-300 hover:shadow-lg hover:-translate-y-1 p-8 h-full flex flex-col relative overflow-hidden">
@@ -314,6 +314,54 @@ function renderTestimonials(items, container) {
 
     // Re-init generic icons/animations if needed, though Lucide usually needs explicit re-run
     if (window.lucide) window.lucide.createIcons();
+    initTestimonialMarquee(container);
+}
+
+// Home page testimonials: a strip that scrolls left to right on its own and pauses on hover or keyboard focus.
+// The real cards stay in the HTML for search engines; the copies added to make the loop seamless are hidden
+// from screen readers and keyboard. With "reduce motion" turned on, it is a plain strip people can swipe.
+function initTestimonialMarquee(container) {
+    const old = container.querySelector(':scope > .tm-track');
+    const cards = old
+        ? Array.from(old.children).filter(el => !el.hasAttribute('data-tm-clone'))
+        : Array.from(container.children);
+    if (!cards.length) return;
+
+    const track = document.createElement('div');
+    track.className = 'tm-track';
+    cards.forEach(c => { c.removeAttribute('data-aos'); c.removeAttribute('data-aos-delay'); track.appendChild(c); });
+    container.innerHTML = '';
+    container.appendChild(track);
+    container.classList.add('tm-ready');
+    container.classList.remove('tm-animate');
+
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const addSet = () => cards.forEach(c => {
+        const copy = c.cloneNode(true);
+        copy.setAttribute('data-tm-clone', '');
+        copy.setAttribute('aria-hidden', 'true');
+        copy.inert = true;
+        track.appendChild(copy);
+    });
+    // Fill at least one screen width, then repeat that whole run once, so sliding by half loops without a jump
+    let guard = 0;
+    while (track.getBoundingClientRect().width < container.clientWidth && guard++ < 12) addSet();
+    const sets = track.children.length / cards.length;
+    for (let i = 0; i < sets; i++) addSet();
+
+    const half = track.getBoundingClientRect().width / 2;
+    track.style.setProperty('--tm-duration', Math.max(20, Math.round(half / 40)) + 's'); // about 40px a second
+    container.classList.add('tm-animate');
+
+    if (!container.dataset.tmResize) {
+        container.dataset.tmResize = '1';
+        let w = window.innerWidth, t;
+        window.addEventListener('resize', () => {
+            clearTimeout(t);
+            t = setTimeout(() => { if (window.innerWidth !== w) { w = window.innerWidth; initTestimonialMarquee(container); } }, 250);
+        });
+    }
 }
 
 function renderServices(items, container) {

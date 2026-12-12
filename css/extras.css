@@ -591,3 +591,21 @@ textarea.ct-input { resize: vertical; min-height: 8rem; }
 .cs-odo-digit + .cs-odo-digit, .cs-odo-suffix { margin-left: -0.025em; }   /* match the stat font's tight letter-spacing */
 .cs-stat-num.cs-odo-wait { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .cs-odo-strip { transition: none; } }
+/* Home page testimonials: auto-scrolling strip, left to right (js/dynamic-content.js initTestimonialMarquee).
+   Before the script runs (or without it) the cards sit in a row people can swipe. */
+.tm-marquee { display: flex; gap: 1.5rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .5rem 0 1.5rem; }
+.tm-marquee > :not(.tm-track) { flex: 0 0 min(85vw, 24rem); scroll-snap-align: start; }
+.tm-marquee.tm-ready { display: block; overflow: hidden; scroll-snap-type: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+          mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent); }
+.tm-track { display: flex; width: max-content; }
+.tm-track > * { flex: 0 0 auto; width: min(85vw, 24rem); margin-right: 1.5rem; }
+.tm-marquee.tm-animate .tm-track { animation: tm-scroll var(--tm-duration, 40s) linear infinite; }
+.tm-marquee.tm-animate:hover .tm-track,
+.tm-marquee.tm-animate:focus-within .tm-track { animation-play-state: paused; }
+@keyframes tm-scroll { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .tm-marquee.tm-ready { overflow-x: auto; scroll-snap-type: x mandatory; -webkit-mask-image: none; mask-image: none; }
+  .tm-track > * { scroll-snap-align: start; }
+  .tm-marquee .tm-track { animation: none !important; }
+}
