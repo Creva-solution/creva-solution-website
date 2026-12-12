@@ -319,12 +319,13 @@ function renderTestimonials(items, container) {
     initTestimonialMarquee(container);
 }
 
-// Home page testimonials: a strip that moves right to left one review at a time. Each review stays still
-// long enough to read in full, then the next slides in. It pauses on hover, touch or keyboard focus.
+// Home page testimonials: a strip that scrolls right to left on its own, one review after another without
+// stopping. People can swipe it (touch) or drag it (mouse) sideways to read; it stops while a finger is on it
+// or the mouse is over it, and carries on from there when they let go or move the mouse away.
 // The real cards stay in the HTML for search engines; the copies added to make the loop seamless are hidden
-// from screen readers and keyboard. With "reduce motion" turned on, it is a plain strip people can swipe.
+// from screen readers and keyboard. With "reduce motion" turned on, it doesn't move on its own.
 function initTestimonialMarquee(container) {
-    if (container._tmTimer) clearTimeout(container._tmTimer);
+    if (container._tmRaf) cancelAnimationFrame(container._tmRaf);
     const old = container.querySelector(':scope > .tm-track');
     const cards = old
         ? Array.from(old.children).filter(el => !el.hasAttribute('data-tm-clone'))
@@ -337,8 +338,7 @@ function initTestimonialMarquee(container) {
     container.querySelectorAll(':scope > :not(.dc-skel)').forEach(el => el.remove());
     container.appendChild(track);
     container.classList.add('tm-ready');
-
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    container.scrollLeft = 0;
 
     const addSet = () => cards.forEach(c => {
         const copy = c.cloneNode(true);
@@ -349,46 +349,77 @@ function initTestimonialMarquee(container) {
     });
     // One full copy of the reviews after the real ones, plus more until a screen is always filled
     addSet();
+    const setWidth = () => track.children[cards.length].offsetLeft - track.children[0].offsetLeft;
     let guard = 0;
-    while (track.scrollWidth < container.clientWidth + track.children[cards.length].offsetLeft && guard++ < 8) addSet();
+    while (track.scrollWidth < setWidth() + container.clientWidth + 50 && guard++ < 8) addSet();
 
-    // Reading time for each review: about 0.3 seconds a word, between 4 and 12 seconds
-    const hold = cards.map(c => Math.min(12000, Math.max(4000, (c.textContent.trim().split(/\s+/).length) * 300)));
-    let i = 0;
-    const go = (idx, animate) => {
-        track.style.transition = animate ? 'transform .8s ease' : 'none';
-        track.style.transform = `translateX(-${track.children[idx].offsetLeft}px)`;
+    container._tmSetWidth = setWidth;
+    // Keep the loop endless: past the end of the real reviews, jump back by one set (looks the same)
+    container._tmWrap = () => {
+        const w = setWidth();
+        if (w <= 0) return;
+        if (container.scrollLeft >= w) container.scrollLeft -= w;
+        else if (container.scrollLeft <= 0 && container._tmHeld) container.scrollLeft += w;
     };
-    const next = () => {
-        container._tmTimer = setTimeout(() => {
-            if (container._tmPaused || document.hidden) return next();
-            i += 1;
-            go(i, true);
-            if (i === cards.length) {
-                // Reached the copy of the first review: jump back to the real one without a visible move
-                setTimeout(() => { i = 0; go(0, false); next(); }, 850);
-            } else next();
-        }, hold[i % cards.length]);
-    };
-    go(0, false);
-    next();
 
-    if (!container.dataset.tmBound) {
-        container.dataset.tmBound = '1';
-        const pause = () => { container._tmPaused = true; };
-        const resume = () => { container._tmPaused = false; };
-        container.addEventListener('mouseenter', pause);
-        container.addEventListener('mouseleave', resume);
-        container.addEventListener('focusin', pause);
-        container.addEventListener('focusout', resume);
-        container.addEventListener('touchstart', pause, { passive: true });
-        container.addEventListener('touchend', () => setTimeout(resume, 3000), { passive: true });
-        let w = window.innerWidth, t;
-        window.addEventListener('resize', () => {
-            clearTimeout(t);
-            t = setTimeout(() => { if (window.innerWidth !== w) { w = window.innerWidth; initTestimonialMarquee(container); } }, 250);
-        });
-    }
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let pos = 0, last = 0;
+    const SPEED = 40; // pixels a second
+    const tick = (now) => {
+        const dt = last ? Math.min(100, now - last) : 0;
+        last = now;
+        if (!container._tmHeld && !document.hidden && !reduce) {
+            if (Math.abs(container.scrollLeft - pos) > 2) pos = container.scrollLeft; // pick up where a swipe left it
+            pos += SPEED * dt / 1000;
+            const w = setWidth();
+            if (w > 0 && pos >= w) pos -= w;
+            container.scrollLeft = pos;
+        }
+        container._tmRaf = requestAnimationFrame(tick);
+    };
+    container._tmRaf = requestAnimationFrame(tick);
+
+    if (container.dataset.tmBound) return;
+    container.dataset.tmBound = '1';
+    let touchTimer;
+    const hold = () => { clearTimeout(touchTimer); container._tmHeld = true; };
+    const release = (delay) => { clearTimeout(touchTimer); touchTimer = setTimeout(() => { container._tmHeld = false; }, delay); };
+
+    container.addEventListener('scroll', () => container._tmWrap(), { passive: true });
+    // Mouse: stop while over it, carry on when it leaves
+    container.addEventListener('mouseenter', hold);
+    container.addEventListener('mouseleave', () => { release(0); container.classList.remove('tm-dragging'); drag = null; });
+    // Touch: the browser scrolls with the finger; carry on shortly after the finger lifts (lets a fling finish)
+    container.addEventListener('touchstart', hold, { passive: true });
+    container.addEventListener('touchend', () => release(1200), { passive: true });
+    container.addEventListener('touchcancel', () => release(1200), { passive: true });
+    // Keyboard: stop while a review link or button inside has focus
+    container.addEventListener('focusin', hold);
+    container.addEventListener('focusout', () => release(0));
+    // Mouse drag to slide sideways
+    let drag = null;
+    container.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        drag = { x: e.clientX, left: container.scrollLeft, moved: false };
+        container.classList.add('tm-dragging');
+        e.preventDefault();
+    });
+    window.addEventListener('mousemove', (e) => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x;
+        if (Math.abs(dx) > 3) drag.moved = true;
+        container.scrollLeft = drag.left - dx;
+        const sw = container._tmSetWidth();
+        if (container.scrollLeft <= 0 && sw > 0) { container.scrollLeft += sw; drag.left += sw; }
+    });
+    window.addEventListener('mouseup', () => { if (drag) { drag = null; container.classList.remove('tm-dragging'); } });
+    // Mouse wheel / trackpad sideways swipes work through normal scrolling
+
+    let w = window.innerWidth, t;
+    window.addEventListener('resize', () => {
+        clearTimeout(t);
+        t = setTimeout(() => { if (window.innerWidth !== w) { w = window.innerWidth; initTestimonialMarquee(container); } }, 250);
+    });
 }
 
 function renderServices(items, container) {

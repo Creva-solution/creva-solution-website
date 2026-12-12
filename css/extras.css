@@ -595,16 +595,14 @@ textarea.ct-input { resize: vertical; min-height: 8rem; }
    Before the script runs (or without it) the cards sit in a row people can swipe. */
 .tm-marquee { display: flex; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .5rem 0 1.5rem; }
 .tm-marquee > :not(.tm-track):not(.dc-skel) { flex: 0 0 min(85vw, 23rem); scroll-snap-align: start; }
-.tm-marquee.tm-ready { display: block; overflow: hidden; scroll-snap-type: none; }
+/* Scrolls on its own; people can also swipe or drag it sideways (js/dynamic-content.js initTestimonialMarquee) */
+.tm-marquee.tm-ready { display: block; overflow-x: auto; overflow-y: hidden; scroll-snap-type: none; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; cursor: grab; }
+.tm-marquee.tm-ready::-webkit-scrollbar { display: none; }
+.tm-marquee.tm-dragging { cursor: grabbing; user-select: none; }
 /* Cards in a row share the tallest card's height, and every review shows in full */
-.tm-track { display: flex; align-items: stretch; width: max-content; will-change: transform; }
+.tm-track { display: flex; align-items: stretch; width: max-content; }
 .tm-track > * { flex: 0 0 auto; width: min(85vw, 23rem); height: auto; margin: 0 1.25rem 0 0; } /* auto (not h-full) lets the row stretch every card to the tallest */
 .tm-marquee > * > .gr-card, .tm-track > * > .gr-card { height: 100%; }
-@media (prefers-reduced-motion: reduce) {
-  .tm-marquee.tm-ready { overflow-x: auto; scroll-snap-type: x mandatory; }
-  .tm-track > * { scroll-snap-align: start; }
-  .tm-marquee .tm-track { transform: none !important; transition: none !important; }
-}
 /* Review cards in the style of a Google review: initial, name, stars, then the full text */
 .gr-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 1.25rem 1.25rem 1.5rem; box-shadow: 0 1px 3px rgba(60,64,67,.12); display: flex; flex-direction: column; }
 .gr-head { display: flex; align-items: center; gap: .75rem; margin-bottom: .6rem; }
