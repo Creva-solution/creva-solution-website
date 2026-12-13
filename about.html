@@ -36,9 +36,12 @@
 
     <!-- Custom CSS -->
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/extras.css">
-    <link rel="stylesheet" href="css/team.css">
+    <link rel="stylesheet" href="css/extras.css?v=20261213a">
+    <link rel="stylesheet" href="css/team.css?v=20261213a">
     <link rel="icon" type="image/svg+xml" href="assets/creva-logo.svg">
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://crevasolution.in/about.html#ruthendiran-senthil","name":"Ruthendiran Senthil","jobTitle":"Founder & CTO","description":"Founder and CTO of Creva Solution in Sankarapuram, Kallakurichi. UI/UX designer and web developer who helps businesses build their brands and grow through technology.","knowsAbout":["UI/UX Design","Web Development","Branding","Digital Marketing"],"worksFor":{"@id":"https://crevasolution.in/#organization"},"url":"https://crevasolution.in/about.html#team"},{"@type":"Person","@id":"https://crevasolution.in/about.html#sheik-shajid-basha","name":"Sheik Shajid Basha","jobTitle":"Chief Operating Officer and Market Analyst","description":"COO and Market Analyst at Creva Solution, working on business operations, market research, strategic planning and business development.","knowsAbout":["Business Operations","Market Research","Strategic Planning","Business Development"],"worksFor":{"@id":"https://crevasolution.in/#organization"},"url":"https://crevasolution.in/about.html#team"},{"@id":"https://crevasolution.in/#organization","founder":{"@id":"https://crevasolution.in/about.html#ruthendiran-senthil"},"employee":[{"@id":"https://crevasolution.in/about.html#ruthendiran-senthil"},{"@id":"https://crevasolution.in/about.html#sheik-shajid-basha"}]}]}
+    </script>
     <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"AboutPage","name":"About Creva Solution | IT & Civil Solutions in Kallakurichi","url":"https://crevasolution.in/about.html","mainEntity":{"@id":"https://crevasolution.in/#organization"},"isPartOf":{"@type":"WebSite","@id":"https://crevasolution.in/#website","name":"Creva Solution","url":"https://crevasolution.in/"}}
     </script>
@@ -207,7 +210,10 @@
                     <p class="text-gray-600">The dedicated professionals driving our vision.</p>
                 </div>
                 <div id="team-container" class="tm-grid" aria-live="polite">
-                    <p class="tm-note">Loading team members...</p>
+<!-- TEAM:START -->
+<article class="tm-card" data-prerendered><div class="tm-photo"><span class="tm-initials" aria-hidden="true">RS</span></div><div class="tm-label"><h3 class="tm-name">Ruthendiran Senthil</h3><p class="tm-role">Founder &amp; CTO</p></div></article>
+<article class="tm-card" data-prerendered><div class="tm-photo"><span class="tm-initials" aria-hidden="true">SS</span></div><div class="tm-label"><h3 class="tm-name">SHEIK SHAJID BASHA</h3><p class="tm-role">COO/Market Analyst</p></div></article>
+<!-- TEAM:END -->
                 </div>
             </div>
         </section>
@@ -533,7 +539,7 @@
         const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0aXZ3ZWxub2NjZG9udGJyeGZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAyMDk2NjgsImV4cCI6MjA4NTc4NTY2OH0.zImQM_l1437a62HpO-lAqkWbp0KxOqz9Hg9OmqHgoXU';
         window.supabaseClient = supabase.createClient(PROJECT_URL, ANON_KEY);
     </script>
-    <script src="js/dynamic-content.js"></script>
+    <script src="js/dynamic-content.js?v=20261213a"></script>
     <script defer src="js/script.js"></script>
     <script defer src="js/legal-footer.js"></script>
 </body>
