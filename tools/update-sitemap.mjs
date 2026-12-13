@@ -28,7 +28,7 @@ const read = (p) => readFileSync(file(p), 'utf8');
 
 // Public, indexable pages (no admin, no previews, no query strings). Order = sitemap order.
 const PAGES = [
-    'index.html', 'about.html', 'services.html', 'it-services.html', 'civil-services.html',
+    'index.html', 'ta/index.html', 'about.html', 'services.html', 'it-services.html', 'civil-services.html',
     'it-services/web-development.html', 'it-services/digital-marketing.html', 'it-services/ui-ux-design.html',
     'it-services/mobile-app-development.html', 'it-services/software-development.html', 'it-services/branding.html',
     'it-services/logo-design.html', 'it-services/graphic-design.html',
@@ -37,7 +37,7 @@ const PAGES = [
     'best-it-company-kallakurichi.html', 'it-company-sankarapuram.html',
     'clients.html', 'blog.html', 'contact.html', 'privacy-policy.html', 'terms-and-conditions.html'
 ];
-const pageUrl = (p) => SITE + '/' + (p === 'index.html' ? '' : p);
+const pageUrl = (p) => SITE + '/' + p.replace(/(^|\/)index\.html$/, '$1');
 
 // ---------- 1. published posts
 const res = await fetch(`${SUPABASE_URL}/rest/v1/blog_posts?select=*&published=eq.true&order=published_at.desc`, {
