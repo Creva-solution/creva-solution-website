@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const client = window.supabaseClient;
 
     // Loading placeholders on every live section at once (the lists below load one after another)
-    [['clients-container', 'clients-scroll'], ['testimonials-container', 'testimonials'], ['portfolio-grid', 'portfolio']]
+    [['clients-container', 'clients-scroll'], ['testimonials-container', 'testimonials'], ['portfolio-grid', 'portfolio'], ['team-container', 'team']]
         .forEach(([id, type]) => { const el = document.getElementById(id); if (el && hasPrerendered(el)) startLoading(el, type); });
 
     // 2. Load Clients (Partners)
@@ -117,18 +117,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 5. Load Team Members (for about.html)
     const teamContainer = document.getElementById('team-container');
     if (teamContainer) {
-        showSkeleton(teamContainer, 'team');
+        const teamStatic = hasPrerendered(teamContainer); // cards already written into the HTML (for search engines)
+        if (!teamStatic) showSkeleton(teamContainer, 'team');
         try {
             const { data: team, error } = await client.from('team_members').select('*').order('created_at', { ascending: true });
             if (error) throw error;
+            stopLoading(teamContainer);
             if (team && team.length > 0) {
                 renderTeam(team, teamContainer);
-            } else {
+            } else if (!teamStatic) {
                 teamContainer.innerHTML = '<p class="tm-note">No team members listed yet.</p>';
             }
         } catch (err) {
             console.error('Error loading team:', err);
-            teamContainer.innerHTML = '<p class="tm-note">Team details could not be loaded right now. Please refresh the page.</p>';
+            stopLoading(teamContainer); // no network: show the cards already in the HTML
+            if (!teamStatic) teamContainer.innerHTML = '<p class="tm-note">Team details could not be loaded right now. Please refresh the page.</p>';
         }
     }
 
@@ -641,9 +644,11 @@ function startLoading(container, type) {
         'portfolio': `<div class="dc-skel-card bg-white rounded-2xl overflow-hidden">
                 <div class="h-48 skeleton"></div><div class="p-6"><div class="h-4 w-24 skeleton mb-4"></div>
                 <div class="h-5 w-1/2 skeleton mb-3"></div><div class="h-4 w-full skeleton mb-2"></div><div class="h-4 w-5/6 skeleton"></div></div></div>`,
-        'clients-scroll': '<div class="w-32 h-16 skeleton rounded-lg"></div>'
+        'clients-scroll': '<div class="w-32 h-16 skeleton rounded-lg"></div>',
+        'team': `<div class="tm-card tm-skel"><div class="tm-photo skeleton"></div>
+                <div class="tm-label"><div class="h-5 w-32 skeleton mb-2"></div><div class="h-4 w-24 skeleton"></div></div></div>`
     }[type] || '';
-    const n = type === 'clients-scroll' ? 5 : 3;
+    const n = type === 'clients-scroll' ? 5 : type === 'team' ? 2 : 3;
     const skel = document.createElement('div');
     skel.className = 'dc-skel dc-skel-' + type;
     skel.setAttribute('aria-hidden', 'true');

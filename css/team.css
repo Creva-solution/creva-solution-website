@@ -51,6 +51,8 @@
 .tm-note { width: 100%; text-align: center; color: #6b7280; }
 .tm-skel { pointer-events: none; box-shadow: none; }
 .tm-skel .tm-label { background: rgba(255, 255, 255, .6); }
+#team-container > .dc-skel { display: contents; }   /* loading placeholders sit in the grid like the cards */
+article.tm-card { cursor: default; }   /* cards written into the HTML: the profile opens once the live list loads */
 
 @media (max-width: 480px) {
     .tm-grid { gap: 1.25rem; }
