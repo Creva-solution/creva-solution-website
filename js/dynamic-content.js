@@ -653,6 +653,14 @@ function startLoading(container, type) {
     skel.className = 'dc-skel dc-skel-' + type;
     skel.setAttribute('aria-hidden', 'true');
     skel.innerHTML = Array(n).fill(one).join('');
+    // Keep the section exactly as tall as the cards already in the HTML while the placeholders show, so the
+    // page below doesn't jump when the placeholders come and go (Google counts that as layout shift)
+    const h = container.offsetHeight;
+    if (h > 0) {
+        container.style.height = h + 'px';
+        container.style.overflow = 'hidden';
+        container.dataset.dcLock = '1';
+    }
     container.classList.add('dc-loading');
     container.setAttribute('aria-busy', 'true');
     container.prepend(skel);
@@ -663,6 +671,11 @@ function stopLoading(container) {
     container.querySelectorAll(':scope > .dc-skel').forEach(el => el.remove());
     container.classList.remove('dc-loading');
     container.removeAttribute('aria-busy');
+    if (container.dataset.dcLock) {
+        container.style.height = '';
+        container.style.overflow = '';
+        delete container.dataset.dcLock;
+    }
 }
 
 function showSkeleton(container, type) {
