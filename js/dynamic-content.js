@@ -305,7 +305,23 @@ function drawClients() {
     clientState.raf = requestAnimationFrame(frame);
 }
 
+// What a review card shows (name, stars, text), to tell whether the live reviews differ from the HTML ones
+function testimonialKey(fig) {
+    const q = (sel) => { const el = fig.querySelector(sel); return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
+    const stars = fig.querySelector('.gr-stars');
+    return q('.gr-name') + '|' + (stars ? stars.getAttribute('aria-label') : '') + '|' + q('.gr-text');
+}
+
 function renderTestimonials(items, container) {
+    // Same reviews as the cards already on the page: keep those, so the strip doesn't jump (layout shift)
+    const shown = Array.from(container.querySelectorAll('figure')).filter(f => !f.hasAttribute('data-tm-clone'));
+    const live = items.filter(item => String(item.quote || '').trim()).map(item => {
+        const f = document.createElement('figure');
+        f.innerHTML = testimonialCardHtml(item);
+        return testimonialKey(f);
+    });
+    if (shown.length && shown.length === live.length && shown.every((f, i) => testimonialKey(f) === live[i])) return;
+
     container.innerHTML = ''; // Clear hardcoded
 
     // Every testimonial goes into the auto-scrolling strip (no AOS here: the strip moves the cards itself)
