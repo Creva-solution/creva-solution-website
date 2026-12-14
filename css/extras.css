@@ -594,7 +594,10 @@ textarea.ct-input { resize: vertical; min-height: 8rem; }
 /* Home page testimonials: auto-scrolling strip, right to left (js/dynamic-content.js initTestimonialMarquee).
    Before the script runs (or without it) the cards sit in a row people can swipe. */
 .tm-marquee { display: flex; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .5rem 0 1.5rem; }
-.tm-marquee > :not(.tm-track):not(.dc-skel) { flex: 0 0 min(85vw, 23rem); scroll-snap-align: start; }
+.tm-marquee { scrollbar-width: none; }
+.tm-marquee::-webkit-scrollbar { display: none; }
+/* margin 0: a <figure> has 16px/40px browser margins, which the moving strip removes; without this the cards jump when it starts */
+.tm-marquee > :not(.tm-track):not(.dc-skel) { flex: 0 0 min(85vw, 23rem); margin: 0; scroll-snap-align: start; }
 /* Moves on its own (the script sets a transform on .tm-track); people swipe or drag it sideways like a photo
    gallery. touch-action: pan-y keeps up/down page scrolling working with a finger on the strip. */
 .tm-marquee.tm-ready { display: block; overflow: hidden; scroll-snap-type: none; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
