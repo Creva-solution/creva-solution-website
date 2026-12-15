@@ -35,7 +35,7 @@ const PAGES = [
     'civil-services/2d-drafting.html', 'civil-services/3d-modeling.html', 'civil-services/planning.html',
     'civil-services/civil-design.html',
     'best-it-company-kallakurichi.html', 'it-company-sankarapuram.html',
-    'clients.html', 'blog.html', 'contact.html', 'privacy-policy.html', 'terms-and-conditions.html'
+    'clients.html', 'case-studies/oreplates-tableware.html', 'blog.html', 'contact.html', 'privacy-policy.html', 'terms-and-conditions.html'
 ];
 const pageUrl = (p) => SITE + '/' + p.replace(/(^|\/)index\.html$/, '$1');
 
